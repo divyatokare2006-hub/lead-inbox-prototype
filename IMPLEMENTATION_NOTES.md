@@ -1,146 +1,53 @@
-# Implementation Notes – Lead Inbox Prototype
+# Implementation Notes – Lead Inbox Prototype (FS-001)
 
-**Assessment ID:** FS-001
+**Live Prototype:** https://lead-inbox-prototype.onrender.com
 
-## 1. Project Overview
+**GitHub Repository:** https://github.com/divyatokare2006-hub/lead-inbox-prototype
 
-I developed this Lead Inbox application to provide a simple way to collect and manage customer enquiries.
+## 1. Architecture and Approach
 
-The application allows users to submit enquiries through a form and manage them using a three-stage pipeline: **New, Contacted, and Qualified**.
+I developed this application using React (Vite) for the frontend and Node.js with Express for the backend.
 
-While building this project, I separated the frontend, backend, and database responsibilities to keep the application organized and easier to maintain.
+I kept the application structure simple by separating the frontend interface, API handling, and data storage.
 
-The main objective was to build a working full-stack application where users can create leads, view existing records, search for specific enquiries, and update their progress.
+- **Frontend:** React handles the enquiry form, lead cards, search, filtering, and stage updates.
+- **Backend:** Express handles API requests, validates incoming data, and manages lead records.
+- **Storage:** I used a JSON file (`backend/leads.json`) to store lead information instead of SQLite.
+- **Single-Origin Setup:** Express handles both the REST API requests and the compiled React frontend (`frontend/dist`). This allows the deployed application to serve the frontend and backend from the same origin.
 
-All sample records used in this project are fictional.
+Every new enquiry starts in the `New` stage. Users can move leads to `Contacted` or `Qualified` using the available action buttons or stage selector.
 
-## 2. Technology Stack
+## 2. Lead Data Structure
 
-I used the following technologies to build the application:
+Each lead is stored as an object in `backend/leads.json`.
 
-| Technology | How I Used It |
+The records contain the following fields:
+
+| Field | Description |
 |---|---|
-| React | Built the frontend interface and managed component state. |
-| Vite | Set up and ran the React development environment. |
-| CSS | Designed the layout, lead cards, and responsive interface. |
-| Node.js | Ran the backend application. |
-| Express.js | Created API endpoints and handled HTTP requests. |
-| CORS | Enabled communication between the frontend and backend. |
-| SQLite | Stored lead information locally. |
-| sqlite3 | Connected the Express backend to the SQLite database. |
+| `id` | Unique numeric identifier for each lead |
+| `full_name` | Name of the person submitting the enquiry |
+| `email` | Validated email address |
+| `company` | Company name (optional) |
+| `message` | Enquiry or requirement details |
+| `stage` | Current lead stage |
+| `created_at` | Timestamp when the lead was created |
 
-I chose SQLite because the application needed local data storage without requiring a separate database server.
+The application uses three allowed stage values: `New`, `Contacted`, and `Qualified`.
 
-## 3. Application Architecture
+The `id` is used to identify individual records when updating their stages.
 
-I divided the application into two main parts: frontend and backend, with SQLite handling data storage.
+## 3. API Routes and Validation
 
-**Frontend – React**
+I created three main API endpoints using Express.
 
-The frontend handles the user interface and interactions. It includes the enquiry form, input validation, search functionality, stage filtering, and lead management board.
+### GET /api/leads
 
-**Backend – Node.js and Express**
+This endpoint retrieves lead records from the JSON storage.
 
-The backend receives requests from the frontend, validates the submitted data, performs database operations, and sends responses through REST API endpoints.
-
-**Database – SQLite**
-
-SQLite stores the lead records. Whenever a new enquiry is submitted or a lead's stage is changed, the corresponding information is saved in the database.
-
-### Application Flow
-
-```text
-       User
-        |
-        v
-  React Frontend
-        |
-        | HTTP Requests
-        v
-  Express Backend
-        |
-        | Database Queries
-        v
-    SQLite Database
-        |
-        | Response
-        v
-  React Frontend
-        |
-        v
-   Updated UI
-```
-
-## 4. Project Structure
-
-I organized the project into separate frontend and backend directories.
-
-```text
-lead-inbox-prototype/
-│
-├── backend/
-│   ├── db.js
-│   ├── seed.js
-│   ├── server.js
-│   └── package.json
-│
-├── frontend/
-│   ├── src/
-│   │   ├── App.jsx
-│   │   ├── index.css
-│   │   └── main.jsx
-│   ├── index.html
-│   └── package.json
-│
-├── IMPLEMENTATION_NOTES.md
-├── README.md
-└── .gitignore
-```
-
-### Important Files
-
-- `db.js` – Handles the SQLite database connection and creates the leads table.
-- `seed.js` – Inserts four fictional sample leads when the database is empty.
-- `server.js` – Handles API routes, request validation, and database operations.
-- `App.jsx` – Contains the enquiry form, frontend validation, API integration, search, filtering, and lead board.
-- `index.css` – Contains the application's styling and layout.
-- `main.jsx` – Loads the React application.
-
-## 5. Database Design
-
-I used SQLite to store the enquiry records in a database file named `leads.db`.
-
-The database contains a table called `leads`.
-
-| Column | Description |
-|---|---|
-| id | Unique identifier for each lead. |
-| full_name | Name of the person submitting the enquiry. |
-| email | Email address of the person. |
-| company | Company name (optional). |
-| message | Details about the enquiry or requirement. |
-| stage | Current pipeline stage of the lead. |
-| created_at | Timestamp when the lead was created. |
-
-The `id` column is the primary key and is automatically generated.
-
-The `stage` column has a default value of `New`. The application supports three valid stages: `New`, `Contacted`, and `Qualified`.
-
-I used a local SQLite database so that lead information remains available even after refreshing the browser or restarting the backend server.
-
-## 6. Backend API Development
-
-I used Express.js to create REST API endpoints that connect the frontend with the database.
-
-The application currently uses three main endpoints.
-
-### 6.1 GET /api/leads
-
-This endpoint retrieves the saved lead records from SQLite.
-
-- Fetches all leads from the database.
-- Displays the latest records first using `id DESC`.
-- Supports optional filtering through the `stage` query parameter.
+- Returns saved leads in newest-first order.
+- Supports an optional `stage` query parameter.
+- Returns `400 Bad Request` if an unsupported stage is provided.
 
 Example:
 
@@ -149,191 +56,91 @@ GET /api/leads
 GET /api/leads?stage=New
 ```
 
-### 6.2 POST /api/leads
+### POST /api/leads
 
-This endpoint is used when a user submits a new enquiry.
+This endpoint handles new enquiry submissions.
 
-- Receives the full name, email, company, and message.
-- Checks the submitted data before inserting it.
-- Saves valid enquiries in the database.
-- Assigns the `New` stage to newly created leads.
-- Returns `201 Created` when the lead is successfully added.
+- Trims unnecessary spaces from input values.
+- Checks that Full Name and Message are not empty.
+- Validates the email format.
+- Saves valid enquiries with the default `New` stage.
+- Returns `201 Created` when a new lead is successfully added.
+- Returns `400 Bad Request` with validation errors when the submitted data is invalid.
 
-### 6.3 PATCH /api/leads/:id/stage
+### PATCH /api/leads/:id/stage
 
-I used this endpoint to update the pipeline stage of an existing lead.
+This endpoint updates the stage of an existing lead.
 
-- Receives the lead ID and the new stage.
-- Checks whether the requested stage is valid.
-- Updates the corresponding database record.
+- Checks whether the lead ID is valid.
+- Accepts only `New`, `Contacted`, or `Qualified`.
+- Updates the corresponding record in JSON storage.
 - Returns `200 OK` when the update is successful.
+- Returns `404 Not Found` if the requested lead does not exist.
 
-Only `New`, `Contacted`, and `Qualified` are accepted as valid stages.
+## 4. Frontend and Backend Validation
 
-## 7. Form Validation and Error Handling
+I implemented validation on both sides of the application.
 
-I implemented validation on both the frontend and backend to prevent invalid information from being stored.
+**Frontend validation:**
 
-### Frontend Validation
+The React form checks required fields and email format before sending the request. Field-level error messages help users identify incorrect or missing information.
 
-In `App.jsx`, I added validation before submitting the enquiry form.
+**Backend validation:**
 
-The form checks:
+The Express API checks the submitted data again before saving it. This is important because API requests can also be sent without using the frontend form.
 
-- Full Name should not be empty.
-- Email should follow a valid email format.
-- Message should not be empty.
-- Appropriate error messages should be displayed when validation fails.
+The backend also checks stage values before allowing updates.
 
-This helps users identify and correct mistakes before submitting the form.
+## 5. Data Storage and Deployment
 
-### Backend Validation
+During development, I initially used SQLite for local data storage. However, while deploying the application on Render, I faced a `GLIBC_2.38` compatibility issue with the `sqlite3` package.
 
-I also added validation in `server.js` because frontend validation alone is not sufficient.
+To avoid this native dependency issue, I changed the storage implementation to a JSON file.
 
-The backend:
+The current application uses:
 
-- Checks the required fields again.
-- Trims unnecessary spaces from submitted values.
-- Rejects invalid email formats if covered by the server-side validation.
-- Returns a `400 Bad Request` response for invalid input.
-- Rejects stage values outside the allowed list.
+`backend/leads.json`
 
-This provides an additional layer of validation at the API level.
+The backend reads and writes lead records through the JSON storage implementation in `backend/db.js`.
 
-## 8. Search and Lead Management
+### Render Deployment
 
-I added search and filtering functionality to make it easier to manage multiple enquiries.
+The application is deployed on Render:
 
-**Search functionality:**
+https://lead-inbox-prototype.onrender.com
 
-Users can search for leads using:
+The deployed version supports creating enquiries, viewing leads, and updating their stages.
 
-- Full Name
-- Email
-- Company
-- Message
+**Persistence limitation:** The current deployment uses the local file system on Render's free instance. Although records remain available during normal browser refreshes, changes stored in the JSON file are not guaranteed to survive instance replacement, restarts, or redeployments. The application may return to its initial seed data in such cases.
 
-**Stage filtering:**
+A persistent disk or managed database would be a better option for permanent data storage.
 
-Users can view leads according to their current stage.
+## 6. Verification and Testing
 
-**Stage updates:**
+I checked the main application workflows to verify that the features work as expected.
 
-A lead can be moved between New, Contacted, and Qualified using the available stage-action buttons or dropdown selector.
+- **Enquiry Submission:** Submitted new enquiries and checked whether they appeared in the New stage.
+- **Stage Updates:** Moved leads between New, Contacted, and Qualified.
+- **Search:** Checked whether leads could be found using name, email, company, and message.
+- **Filtering:** Tested filtering leads by their current stage.
+- **Form Validation:** Checked blank required fields and invalid email formats.
+- **Backend Validation:** Checked whether invalid API requests were rejected.
+- **Reload Persistence:** Refreshed the browser after creating leads and updating stages to check whether the saved data remained available.
+- **Empty States:** Checked how the application behaves when a pipeline stage has no leads.
+- **Sample Data:** Used fictional records with `@example.org` email addresses for testing.
 
-These features help users track the progress of enquiries without manually checking every record.
+## 7. What I Learned
 
-## 9. Empty State Handling
+While developing this project, I got practical experience working with different parts of a full-stack application.
 
-I also considered what should happen when a particular stage does not contain any leads.
+I learned how to connect a React frontend with an Express backend, create REST API endpoints, handle form validation, and store application data using JSON.
 
-Instead of leaving the column blank, the application displays a message such as:
+I also faced a deployment compatibility issue while using SQLite, which required me to change the storage approach before deploying the application on Render.
 
-`No leads in New.`
+This helped me understand that choosing a technology is not just about making it work locally; it also needs to work in the deployment environment.
 
-Similar messages are displayed for the other stages.
+## 8. Conclusion
 
-This makes the interface easier to understand, even when there are no records available.
+The Lead Inbox Prototype gave me an opportunity to build and deploy a full-stack application from frontend development to backend integration and data storage.
 
-## 10. Sample Data and Data Safety
-
-I included four fictional sample records through `seed.js` to make it easier to test the application.
-
-The seed script inserts records only when the leads table is empty.
-
-For testing purposes:
-
-- All sample names are fictional.
-- Email addresses use the `@example.org` domain.
-- No real customer information is included.
-- No API keys or personal credentials are stored in the project.
-
-## 11. Running the Application Locally
-
-The frontend and backend need to run in separate terminals.
-
-### Backend Setup
-
-Open PowerShell or the terminal and navigate to the backend directory.
-
-```bash
-cd backend
-npm install
-```
-
-Run the seed script:
-
-```bash
-node seed.js
-```
-
-Start the backend server:
-
-```bash
-node server.js
-```
-
-The backend runs at:
-
-`http://localhost:4000`
-
-### Frontend Setup
-
-Open another terminal and navigate to the frontend directory.
-
-```bash
-cd frontend
-npm install
-```
-
-Start the Vite development server:
-
-```bash
-npm run dev
-```
-
-Open the local URL displayed in the terminal, usually:
-
-`http://localhost:5173`
-
-## 12. Testing and Verification
-
-During testing, I focused on checking the main application workflows.
-
-The following scenarios were included:
-
-1. Submitting a new enquiry with valid information.
-2. Checking that required fields cannot be left empty.
-3. Checking email validation.
-4. Verifying that new enquiries appear in the New stage.
-5. Moving leads between all three pipeline stages.
-6. Searching leads using different fields.
-7. Filtering leads by their current stage.
-8. Refreshing the browser to check whether saved records remain available.
-9. Restarting the backend to check database persistence.
-10. Checking the empty-state messages.
-11. Sending invalid data to the backend and checking whether it is rejected.
-
-## 13. What I Learned
-
-While working on this project, I got an opportunity to understand how different parts of a full-stack application work together.
-
-Some of the concepts I worked with include:
-
-- Creating reusable React components and managing form state.
-- Connecting a React frontend to an Express backend.
-- Creating and using REST API endpoints.
-- Performing database operations using SQLite.
-- Implementing validation on both frontend and backend.
-- Handling HTTP requests and responses.
-- Managing records through different application stages.
-- Understanding how data persistence works.
-
-14. Conclusion
-
-The Lead Inbox Prototype helped me work through a complete full-stack development workflow, starting from collecting user input to storing and managing records in a database.
-
-I focused on keeping the application simple, maintaining a clear separation between frontend and backend, and handling common cases such as invalid input, empty stages, and database persistence.
-
-This project gave me practical experience with React, Node.js, Express, and SQLite while helping me understand how these technologies work together in a real application scenario.
+I focused on implementing the main lead management workflow, handling invalid
