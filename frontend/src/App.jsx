@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import './index.css';
 
-const API_BASE = 'http://localhost:4000/api';
+const API_BASE = '/api';
+
 const STAGES = ['New', 'Contacted', 'Qualified'];
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
