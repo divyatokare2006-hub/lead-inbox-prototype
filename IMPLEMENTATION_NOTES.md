@@ -330,7 +330,7 @@ Some of the concepts I worked with include:
 - Managing records through different application stages.
 - Understanding how data persistence works.
 
-## 14. Conclusion
+14. Conclusion
 
 The Lead Inbox Prototype helped me work through a complete full-stack development workflow, starting from collecting user input to storing and managing records in a database.
 
