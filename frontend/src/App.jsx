@@ -1,13 +1,24 @@
 import { useEffect, useState } from 'react';
+import './index.css';
 
 const API_BASE = 'http://localhost:4000/api';
 const STAGES = ['New', 'Contacted', 'Qualified'];
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function getInitials(name = '') {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'LD';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 export default function App() {
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [stageFilter, setStageFilter] = useState('All');
 
   const [form, setForm] = useState({
     full_name: '',
@@ -90,7 +101,7 @@ export default function App() {
       setLeads((prev) => [data.lead, ...prev]);
       setForm({ full_name: '', email: '', company: '', message: '' });
       setFormErrors({});
-      setSubmitMessage('Enquiry added to "New" stage.');
+      setSubmitMessage('New enquiry added to "New" stage.');
     } catch {
       setFormErrors({ general: 'Network error while saving enquiry.' });
     } finally {
@@ -118,201 +129,269 @@ export default function App() {
     }
   }
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredLeads = leads.filter((lead) => {
+    const matchesStage = stageFilter === 'All' || lead.stage === stageFilter;
+    if (!matchesStage) return false;
+    if (!normalizedQuery) return true;
+
+    const hay = [
+      lead.full_name,
+      lead.email,
+      lead.company || '',
+      lead.message,
+    ]
+      .join(' ')
+      .toLowerCase();
+
+    return hay.includes(normalizedQuery);
+  });
+
+  const visibleStages =
+    stageFilter === 'All' ? STAGES : STAGES.filter((s) => s === stageFilter);
+
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '24px', fontFamily: 'system-ui, sans-serif' }}>
-      <header style={{ marginBottom: '24px' }}>
-        <h1 style={{ margin: 0 }}>Lead Inbox Prototype</h1>
-        <p style={{ margin: '6px 0 0', color: '#555' }}>
-          Capture enquiries and move leads across three stages: New, Contacted, and Qualified.
-        </p>
+    <div className="app-shell">
+      <header className="hero-banner">
+        <div>
+          <span className="hero-badge">Assessment FS-001 • Fullstack Prototype</span>
+          <h1 className="hero-title">Lead Inbox</h1>
+          <p className="hero-subtitle">
+            Capture incoming enquiries in SQLite and move leads across New, Contacted, and Qualified stages.
+          </p>
+        </div>
+
+        <div className="stats-grid">
+          <div className="stat-box">
+            <div className="stat-value">{leads.length}</div>
+            <div className="stat-label">Total Leads</div>
+          </div>
+          {STAGES.map((stageName) => {
+            const count = leads.filter((l) => l.stage === stageName).length;
+            return (
+              <div key={stageName} className="stat-box">
+                <div className="stat-value">{count}</div>
+                <div className="stat-label">{stageName}</div>
+              </div>
+            );
+          })}
+        </div>
       </header>
 
-      <section
-        style={{
-          border: '1px solid #ddd',
-          borderRadius: '8px',
-          padding: '16px',
-          marginBottom: '28px',
-          background: '#fafafa',
-        }}
-      >
-        <h2 style={{ marginTop: 0, fontSize: '18px' }}>New Enquiry</h2>
+      <section className="panel">
+        <div className="panel-heading">
+          <h2 className="panel-title">Capture New Enquiry</h2>
+          <span className="panel-hint">Saved directly to local SQLite database</span>
+        </div>
+
         <form onSubmit={handleCreateLead} noValidate>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '14px', marginBottom: '4px' }}>
-                Full Name *
-              </label>
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="full_name">Full Name *</label>
               <input
+                id="full_name"
                 type="text"
                 value={form.full_name}
                 onChange={(e) => setForm({ ...form, full_name: e.target.value })}
                 placeholder="e.g. Priya Kulkarni"
-                style={{ width: '100%', padding: '8px', boxSizing: 'border-box' }}
               />
               {formErrors.full_name && (
-                <div style={{ color: '#b91c1c', fontSize: '12px', marginTop: '4px' }}>
-                  {formErrors.full_name}
-                </div>
+                <span className="field-error">{formErrors.full_name}</span>
               )}
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: '14px', marginBottom: '4px' }}>
-                Email *
-              </label>
+            <div className="field">
+              <label htmlFor="email">Email *</label>
               <input
+                id="email"
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 placeholder="e.g. priya@example.org"
-                style={{ width: '100%', padding: '8px', boxSizing: 'border-box' }}
               />
               {formErrors.email && (
-                <div style={{ color: '#b91c1c', fontSize: '12px', marginTop: '4px' }}>
-                  {formErrors.email}
-                </div>
+                <span className="field-error">{formErrors.email}</span>
               )}
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: '14px', marginBottom: '4px' }}>
-                Company
-              </label>
+            <div className="field">
+              <label htmlFor="company">Company</label>
               <input
+                id="company"
                 type="text"
                 value={form.company}
                 onChange={(e) => setForm({ ...form, company: e.target.value })}
                 placeholder="e.g. Northstar Goods"
-                style={{ width: '100%', padding: '8px', boxSizing: 'border-box' }}
               />
             </div>
           </div>
 
-          <div style={{ marginTop: '12px' }}>
-            <label style={{ display: 'block', fontSize: '14px', marginBottom: '4px' }}>
-              Message / Requirement *
-            </label>
+          <div className="field" style={{ marginTop: '14px' }}>
+            <label htmlFor="message">Message / Requirement *</label>
             <textarea
-              rows={2}
+              id="message"
+              rows={3}
               value={form.message}
               onChange={(e) => setForm({ ...form, message: e.target.value })}
-              placeholder="Describe the enquiry..."
-              style={{ width: '100%', padding: '8px', boxSizing: 'border-box' }}
+              placeholder="Describe the enquiry or project scope..."
             />
             {formErrors.message && (
-              <div style={{ color: '#b91c1c', fontSize: '12px', marginTop: '4px' }}>
-                {formErrors.message}
-              </div>
+              <span className="field-error">{formErrors.message}</span>
             )}
           </div>
 
-          {formErrors.general && (
-            <div style={{ color: '#b91c1c', fontSize: '13px', marginTop: '8px' }}>
-              {formErrors.general}
-            </div>
-          )}
+          <div className="form-footer">
+            <button type="submit" className="btn-primary" disabled={submitting}>
+              {submitting ? 'Saving Enquiry...' : '+ Add Lead'}
+            </button>
 
-          {submitMessage && (
-            <div style={{ color: '#15803d', fontSize: '13px', marginTop: '8px' }}>
-              {submitMessage}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            style={{
-              marginTop: '12px',
-              padding: '9px 16px',
-              cursor: submitting ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {submitting ? 'Saving...' : 'Add Lead'}
-          </button>
+            {formErrors.general && (
+              <div className="alert-error">{formErrors.general}</div>
+            )}
+            {submitMessage && (
+              <div className="alert-success">{submitMessage}</div>
+            )}
+          </div>
         </form>
       </section>
 
-      {loading && <p>Loading leads...</p>}
-      {loadError && <p style={{ color: '#b91c1c' }}>{loadError}</p>}
+      <div className="toolbar">
+        <div className="toolbar-controls">
+          <input
+            type="search"
+            className="search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by name, email, company, or message..."
+            aria-label="Search leads"
+          />
+
+          <select
+            className="filter-select"
+            value={stageFilter}
+            onChange={(e) => setStageFilter(e.target.value)}
+            aria-label="Filter by stage"
+          >
+            <option value="All">All Stages</option>
+            {STAGES.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {(searchQuery || stageFilter !== 'All') && (
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => {
+              setSearchQuery('');
+              setStageFilter('All');
+            }}
+          >
+            Reset Filters
+          </button>
+        )}
+      </div>
+
+      {loading && <p className="panel-hint">Loading leads...</p>}
+      {loadError && <div className="alert-error">{loadError}</div>}
 
       {!loading && !loadError && (
-        <div
+        <section
+          className="board-grid"
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: '16px',
-            alignItems: 'start',
+            gridTemplateColumns:
+              visibleStages.length === 1
+                ? 'minmax(0, 460px)'
+                : 'repeat(3, minmax(0, 1fr))',
           }}
         >
-          {STAGES.map((stageName) => {
-            const stageLeads = leads.filter((lead) => lead.stage === stageName);
+          {visibleStages.map((stageName) => {
+            const stageLeads = filteredLeads.filter(
+              (lead) => lead.stage === stageName
+            );
+            const otherStages = STAGES.filter((s) => s !== stageName);
 
             return (
               <div
                 key={stageName}
-                style={{
-                  border: '1px solid #ddd',
-                  borderRadius: '8px',
-                  padding: '14px',
-                  background: '#fff',
-                  minHeight: '240px',
-                }}
+                className={`stage-column stage-column--${stageName}`}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                  <h3 style={{ margin: 0, fontSize: '16px' }}>{stageName}</h3>
-                  <span style={{ fontSize: '13px', color: '#666' }}>{stageLeads.length}</span>
+                <div className="stage-header">
+                  <span className={`stage-badge stage-badge--${stageName}`}>
+                    {stageName}
+                  </span>
+                  <span className="stage-count">{stageLeads.length}</span>
                 </div>
 
                 {stageLeads.length === 0 ? (
-                  <p style={{ color: '#777', fontSize: '14px', marginTop: '24px' }}>
-                    No leads in {stageName}.
-                  </p>
+                  <div className="empty-state">
+                    No matching leads in {stageName}.
+                  </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div className="cards-stack">
                     {stageLeads.map((lead) => (
-                      <div
-                        key={lead.id}
-                        style={{
-                          border: '1px solid #e5e7eb',
-                          borderRadius: '6px',
-                          padding: '10px',
-                          background: '#fcfcfd',
-                        }}
-                      >
-                        <div style={{ fontWeight: 600 }}>{lead.full_name}</div>
-                        <div style={{ fontSize: '12px', color: '#555' }}>{lead.email}</div>
-                        {lead.company && (
-                          <div style={{ fontSize: '12px', color: '#444', marginTop: '2px' }}>
-                            Company: {lead.company}
+                      <article key={lead.id} className="lead-card">
+                        <div className="lead-top">
+                          <div className="avatar-circle">
+                            {getInitials(lead.full_name)}
                           </div>
-                        )}
-                        <p style={{ fontSize: '13px', margin: '8px 0', color: '#222' }}>
-                          {lead.message}
-                        </p>
+                          <div>
+                            <div className="lead-name">{lead.full_name}</div>
+                            <div className="lead-email">{lead.email}</div>
+                          </div>
+                        </div>
 
-                        <label style={{ display: 'block', fontSize: '12px', color: '#555', marginBottom: '4px' }}>
-                          Move to stage:
-                        </label>
-                        <select
-                          value={lead.stage}
-                          onChange={(e) => handleStageChange(lead.id, e.target.value)}
-                          style={{ width: '100%', padding: '6px' }}
-                        >
-                          {STAGES.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
+                        {lead.company && (
+                          <div className="company-tag">{lead.company}</div>
+                        )}
+
+                        <p className="lead-message">{lead.message}</p>
+
+                        <div className="quick-actions">
+                          {otherStages.map((targetStage) => (
+                            <button
+                              key={targetStage}
+                              type="button"
+                              className="btn-quick"
+                              onClick={() =>
+                                handleStageChange(lead.id, targetStage)
+                              }
+                            >
+                              Move → {targetStage}
+                            </button>
                           ))}
-                        </select>
-                      </div>
+                        </div>
+
+                        <div className="lead-footer">
+                          <label htmlFor={`stage-${lead.id}`}>
+                            Stage Selector
+                          </label>
+                          <select
+                            id={`stage-${lead.id}`}
+                            className="stage-select"
+                            value={lead.stage}
+                            onChange={(e) =>
+                              handleStageChange(lead.id, e.target.value)
+                            }
+                          >
+                            {STAGES.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </article>
                     ))}
                   </div>
                 )}
               </div>
             );
           })}
-        </div>
+        </section>
       )}
     </div>
   );
