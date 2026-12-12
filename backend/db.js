@@ -26,6 +26,12 @@ function writeLeads(leads) {
 }
 
 const db = {
+  serialize(callback) {
+    if (typeof callback === 'function') {
+      callback();
+    }
+  },
+
   all(sql, params, callback) {
     try {
       let leads = readLeads().slice().sort((a, b) => b.id - a.id);
