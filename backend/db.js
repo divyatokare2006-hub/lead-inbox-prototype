@@ -3,9 +3,39 @@ const path = require('path');
 
 const DATA_FILE = path.join(__dirname, 'leads.json');
 
+const DEFAULT_LEADS = [
+  {
+    id: 1,
+    full_name: 'Aarav Mehta (Sample Lead)',
+    email: 'aarav.mehta@example.org',
+    company: 'Northstar Retail Co.',
+    message: 'Looking for a custom inventory dashboard prototype for 4 regional stores.',
+    stage: 'New',
+    created_at: '2026-12-12 09:30:00',
+  },
+  {
+    id: 2,
+    full_name: 'Priya Nair (Sample Lead)',
+    email: 'priya.nair@example.org',
+    company: 'Bluewave Logistics',
+    message: 'Need a quote for automating inbound shipment enquiries and status alerts.',
+    stage: 'Contacted',
+    created_at: '2026-12-12 11:15:00',
+  },
+  {
+    id: 3,
+    full_name: 'Rohan Kulkarni (Sample Lead)',
+    email: 'rohan.kulkarni@example.org',
+    company: 'Kiran EdTech Labs',
+    message: 'Interested in a 6-week MVP build for our student onboarding portal.',
+    stage: 'Qualified',
+    created_at: '2026-12-12 14:45:00',
+  },
+];
+
 function ensureFile() {
   if (!fs.existsSync(DATA_FILE)) {
-    fs.writeFileSync(DATA_FILE, JSON.stringify([], null, 2), 'utf8');
+    fs.writeFileSync(DATA_FILE, JSON.stringify(DEFAULT_LEADS, null, 2), 'utf8');
   }
 }
 
